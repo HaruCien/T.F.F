@@ -21,10 +21,9 @@ Extinguisher
 - Rigidbody, 스크립트는 안 넣었습니다
 
 ## 진짜 모델 받는 법
-에셋스토어 모델은 라이선스상 **공개 저장소에 올리면 안 돼서** GitHub에는 없습니다. 원래 모델은 호스가 본체에 붙어 있어서 본체·핀을 따로 떼어 냈고, 그 파일을 구글 드라이브에 올려 두었습니다.
+에셋스토어 모델은 라이선스상 **공개 저장소에 올리면 안 돼서** GitHub에는 없습니다. 원래 모델은 호스가 본체에 붙어 있어서 본체·핀을 따로 떼어 냈고, 그 파일은 카톡으로 보내드렸습니다.
 1. 에셋스토어에서 **Add to My Assets** (무료, 라이선스용): [Fire Extinguisher Realistic](https://assetstore.unity.com/packages/3d/props/fire-extinguisher-realistic-230711)
-2. **카톡에 올린 구글 드라이브 링크**에서 `Extinguisher_AK_model.unitypackage`를 받아서 Unity 창에 드래그 → Import
-   - 저장소가 공개라 링크는 여기 안 적었습니다
+2. 카톡으로 받은 `Extinguisher_AK_model.unitypackage`를 Unity 창에 드래그 → Import
 3. `Assets/C/Prefabs/Extinguisher`를 열어서 모델이 보이면 끝
    - 패키지 안 넣으면 호스만 보입니다. 그럴 땐 `Extinguisher_Simple`을 쓰시면 됩니다
 - 모델 폴더(`Assets/C/Models/Extinguisher_Store`)는 `.gitignore`에 들어 있어서 GitHub에 안 올라갑니다
