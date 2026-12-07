@@ -3,7 +3,12 @@
 ## 왜 임시 버전이 있나
 - 소화기 모델은 에셋스토어 무료 에셋을 쓸 예정인데, 에셋스토어 라이선스상 **공개 저장소에 원본을 올리면 안 됩니다.** (T.F.F가 Public)
 - 그래서 모델 없이도 바로 잡기·핀·분사 작업을 시작할 수 있게, **기본 도형으로 만든 임시 소화기**를 먼저 올려 두었습니다.
-- 진짜 모델 버전은 `.unitypackage`로 카톡에 따로 보내드리겠습니다. 구조는 임시 버전과 똑같이 맞춥니다.
+- 진짜 모델은 각자 에셋스토어에서 받으시면 됩니다 (무료). 구조는 임시 버전과 똑같이 맞출 예정입니다.
+
+## 진짜 모델 받는 법
+1. 링크에서 **Add to My Assets**: [Fire Extinguisher Realistic](https://assetstore.unity.com/packages/3d/props/fire-extinguisher-realistic-230711) (AK STUDIO ART, 무료)
+2. Unity `Window > Package Manager > My Assets` → Download → Import
+3. 들어온 폴더(`Assets/AK STUDIO ART`)는 `.gitignore`에 들어 있어서 GitHub에 안 올라갑니다
 
 ## 위치
 `Assets/C/Prefabs/Extinguisher_Simple`
