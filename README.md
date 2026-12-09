@@ -28,7 +28,7 @@ VR 소화기 사용 체험 (Meta Quest 3S)
 - 숫자 값은 전부 `public` (Inspector에서 조정)
 - 결과물은 프리팹으로
 - 스테이지 씬은 **A만** 수정
-- 각자 작업은 자기 폴더에 (`Assets/C/` 처럼) → 충돌 방지
+- 각자 작업은 자기 폴더에 (`Assets/C/` 처럼), 충돌 방지용
 - `.meta` 파일도 꼭 같이 커밋
 
 ## 연결 함수 (이름 바꾸지 않기)
@@ -36,7 +36,7 @@ VR 소화기 사용 체험 (Meta Quest 3S)
 |---|---|
 | `cshFire.TakeDamage(float amount)` | A |
 | `cshFireTraining.OnPinRemoved()` | A |
-| `cshFireTraining.OnSprayStart()` | A |
+| `cshFireTraining.OnSprayStart()` | A (트리거 누를 때마다, 핀 안 뽑았어도) |
 | `cshFireTraining.OnSpraying(Vector3 sprayDir, bool hitFire, float distance)` | A (분사 중 매 프레임, 안 맞으면 distance = -1) |
 | `cshFireTraining.OnFireOut()` | B |
 | `cshFireTraining.OnFireSpread()` | B |
