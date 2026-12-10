@@ -30,6 +30,9 @@ public class cshFireTraining : MonoBehaviour
     public TextMeshProUGUI timerText;
     public GameObject tipPanel;
     public TextMeshProUGUI tipText;
+    [Tooltip("팁 메모 왼쪽 그림. 글보다 그림이 VR에서 먼저 눈에 들어옴")]
+    public UnityEngine.UI.Image tipIcon;
+    public Sprite iconPin, iconAim, iconSweep, iconWind;
 
     [Header("UI 연결: 결과")]
     public GameObject resultGroup;
@@ -176,7 +179,7 @@ public class cshFireTraining : MonoBehaviour
         if (step == Step.GrabExtinguisher)
         {
             pinOrderMiss = true;
-            ShowTip("안전핀을 먼저 뽑으세요", "핀이 꽂혀 있으면 손잡이가 안 눌려요");
+            ShowTip("안전핀을 먼저 뽑으세요", "핀이 꽂혀 있으면 손잡이가 안 눌려요", false, iconPin);
             return;
         }
         missTimer = 0f;
@@ -211,19 +214,19 @@ public class cshFireTraining : MonoBehaviour
             TrackSweep(sprayDir);
             noSweepTimer += dt;
             if (noSweepTimer >= noSweepTimeBeforeTip)
-                ShowTip("빗자루로 쓸듯이 좌우로", "한 점만 뿌리면 옆에서 다시 번져요", true);
+                ShowTip("빗자루로 쓸듯이 좌우로", "한 점만 뿌리면 옆에서 다시 번져요", true, iconSweep);
         }
         else
         {
             missTimer += dt;
             if (missTimer >= missTimeBeforeTip)
-                ShowTip("불꽃 아래, 불의 뿌리를 노리세요", "뿌리를 덮어야 산소가 막혀서 꺼져요", true);
+                ShowTip("불꽃 아래, 불의 뿌리를 노리세요", "뿌리를 덮어야 산소가 막혀서 꺼져요", true, iconAim);
         }
 
         if (useWind && IsHeadwind(sprayDir))
         {
             headwindTime += dt;
-            ShowTip("바람을 등지세요", "맞바람이면 약제가 나한테 날아와요", true);
+            ShowTip("바람을 등지세요", "맞바람이면 약제가 나한테 날아와요", true, iconWind);
         }
     }
 
@@ -253,7 +256,8 @@ public class cshFireTraining : MonoBehaviour
 
     // why: 작은 글씨로 붙는 이유 한 줄 (교육용이라 '왜'까지 알려주기)
     // onlyIfFree: 다른 팁이 떠 있으면 안 띄움 (분사 중 팁끼리 덮어쓰지 않게)
-    void ShowTip(string msg, string why, bool onlyIfFree = false)
+    // icon: 동작을 그림으로 같이 보여줌. 없으면 그림 칸을 숨기고 글을 왼쪽 끝부터
+    void ShowTip(string msg, string why, bool onlyIfFree = false, Sprite icon = null)
     {
         if (onlyIfFree && tipPanel.activeSelf) return;
         if (lastTipTime.TryGetValue(msg, out float last) && Time.time - last < sameTipInterval)
@@ -261,6 +265,10 @@ public class cshFireTraining : MonoBehaviour
 
         lastTipTime[msg] = Time.time;
         tipText.text = why == null ? msg : $"{msg}\n<size=70%><color=#6A5A2E>{why}</color></size>";
+        tipIcon.sprite = icon;
+        tipIcon.gameObject.SetActive(icon != null);
+        // 글 칸은 그대로 두고 왼쪽 여백만 바꿈 (그림 있을 때만 그림 폭만큼 비움)
+        tipText.margin = new Vector4(icon != null ? 100f : 0f, 0f, 0f, 0f);
         tipPanel.SetActive(true);
         tipHideTime = Time.time + tipDuration;
         tipCount++;             // 팁은 감점 없이 받은 개수만 리포트에 표시
