@@ -37,7 +37,7 @@ Extinguisher
 - 바람: `Use Wind`, `Wind Direction` (바람이 불어가는 방향)
 - 결과 화면을 다 보여주고 5초 뒤 씬을 다시 불러옵니다. 스테이지 씬이 Build Profiles의 Scene List에 있어야 됩니다
 - 키보드 테스트 기능이 켜져 있으니 빌드 전에 `Debug Keys` 체크를 꺼 주세요
-- 걸어 다녀도 글씨가 읽히게 안내판이 플레이어 쪽으로 천천히 돕니다. `cshLazyFollow`의 `Target`에 카메라 리그의 CenterEyeAnchor를 넣어 주세요. 비워 두면 그냥 고정입니다
+- 걸어 다녀도 글씨가 읽히게 안내판이 플레이어 쪽으로 천천히 돕니다. `cshLazyFollow`의 `Target`에 `XR Origin (XR Rig) > Camera Offset > Main Camera` 를 넣어 주세요 (XRI 리그 기준. 비워 두면 그냥 고정입니다)
 
 ## 불러주실 함수
 | 언제 | 호출 |

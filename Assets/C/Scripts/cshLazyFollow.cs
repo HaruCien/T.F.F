@@ -4,7 +4,7 @@ using UnityEngine;
 // 룸스케일이라 걸어 다니면 판이 비스듬히 보여서 글씨가 안 읽힘. 바로 돌면 어지러워서 천천히 따라감
 public class cshLazyFollow : MonoBehaviour
 {
-    [Tooltip("플레이어 카메라 (CenterEyeAnchor 등). 비워 두면 안 돌고 고정")]
+    [Tooltip("플레이어 머리 카메라 (XR Origin > Camera Offset > Main Camera). 비워 두면 안 돌고 고정")]
     public Transform target;
     [Tooltip("따라 도는 빠르기. 클수록 빨리 따라옴")]
     public float turnSpeed = 2f;
