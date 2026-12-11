@@ -50,6 +50,14 @@ public class cshFireTraining : MonoBehaviour
     public GameObject passStamp;           // '이수' 도장
     public GameObject retrainStamp;        // '재훈련' 도장
 
+    [Header("소리 (안내판에서 남)")]
+    [Tooltip("안내판에 붙은 AudioSource. 3D 소리라 판 쪽에서 들려서 어디를 봐야 할지 알려줌")]
+    public AudioSource sfx;
+    public AudioClip sndCheck;             // 단계 끝나서 체크될 때
+    public AudioClip sndTip;               // 팁 메모 뜰 때
+    public AudioClip sndPaper;             // 결과지 줄 하나씩 나올 때
+    public AudioClip sndStamp;             // 도장 찍힐 때
+
     [Header("색")]
     public Color stepTextColor = new Color(0.11f, 0.16f, 0.25f);
     public Color stepDoneTextColor = new Color(0.55f, 0.53f, 0.49f);
@@ -272,6 +280,7 @@ public class cshFireTraining : MonoBehaviour
         tipPanel.SetActive(true);
         tipHideTime = Time.time + tipDuration;
         tipCount++;             // 팁은 감점 없이 받은 개수만 리포트에 표시
+        Play(sndTip);
     }
 
     // ---- 판정 ----
@@ -323,6 +332,7 @@ public class cshFireTraining : MonoBehaviour
 
     void SetStep(Step s)
     {
+        if ((int)s > (int)step) Play(sndCheck);   // 앞 단계로 넘어갈 때만 (처음 시작할 땐 소리 없음)
         step = s;
         // 지난 단계는 체크 + 흐린 글씨, 지금 단계는 형광펜. 결과(3)면 전부 체크
         int now = (int)s;
@@ -398,6 +408,7 @@ public class cshFireTraining : MonoBehaviour
             yield return new WaitForSeconds(rowInterval);
             goodStickerTexts[i].text = goods[i].good;
             goodStickers[i].SetActive(true);
+            Play(sndPaper);
         }
         // 고칠 점은 큰 것 몇 개만. 나머지는 한 줄로 몰아서 작게
         for (int i = 0; i < fixes.Count && i < fixRows.Length; i++)
@@ -407,6 +418,7 @@ public class cshFireTraining : MonoBehaviour
             fixMsgTexts[i].text = fixes[i].fix;
             fixValueTexts[i].text = $"-{fixes[i].penalty:F1}";
             fixRows[i].SetActive(true);
+            Play(sndPaper);
         }
         var rest = new List<string>();
         for (int i = fixRows.Length; i < fixes.Count; i++) rest.Add($"{fixes[i].name} -{fixes[i].penalty:0.#}");
@@ -424,6 +436,7 @@ public class cshFireTraining : MonoBehaviour
         // 도장: 크게 나타났다가 줄어들며 찍히는 느낌
         var stamp = total >= passScore ? passStamp : retrainStamp;
         stamp.SetActive(true);
+        Play(sndStamp);
         Vector3 baseScale = stamp.transform.localScale;
         for (float t = 0f; t < 0.15f; t += Time.deltaTime)
         {
@@ -434,6 +447,12 @@ public class cshFireTraining : MonoBehaviour
 
         yield return new WaitForSeconds(reloadDelay);
         ReloadScene();
+    }
+
+    // 소리는 꾸밈이라 칸이 비어 있어도 훈련은 그대로 돌게 함
+    void Play(AudioClip clip)
+    {
+        if (sfx != null && clip != null) sfx.PlayOneShot(clip);
     }
 
     static string MinSec(float sec) => $"{(int)sec / 60:00}:{(int)sec % 60:00}";
