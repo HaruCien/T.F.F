@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using TMPro;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -12,6 +13,7 @@ using UnityEngine.InputSystem;
 // 점수는 조장님 안(시간, 거리, 바람, 번짐) + 내 안(조준, 쓸기, 핀 순서). 수식은 Docs/점수_규칙.md
 public class cshFireTraining : MonoBehaviour
 {
+    private const float SweepSampleDistance = 1f;
     // 소화기 사용 순서대로 진행
     enum Step { GrabExtinguisher, AimAndSpray, Sweep, Result }
 
@@ -36,6 +38,7 @@ public class cshFireTraining : MonoBehaviour
 
     [Header("UI 연결: 결과")]
     public GameObject resultGroup;
+    [SerializeField] private Button restartButton;
     public TextMeshProUGUI scoreText;
     public TextMeshProUGUI timeText;
     [Tooltip("잘한 것 스티커. 코드로 만들지 않고 미리 놓아둔 칸을 켜고 끔")]
@@ -91,12 +94,10 @@ public class cshFireTraining : MonoBehaviour
     public float aimPenaltyMax = 20f;
     [Tooltip("쓸기 배점 (내 안 10). 0으로 하면 쓸기 점수 끔")]
     public float sweepPenaltyMax = 10f;
-    [Tooltip("목표 쓸기 빠르기: 1초에 좌우 왕복 몇 번")]
-    public float sweepTargetHz = 1f;
-    [Tooltip("한 번 쓸었다고 칠 최소 각도(도)")]
-    public float sweepMinAngle = 15f;
-    [Tooltip("손 떨림을 방향 바뀜으로 안 치는 각도(도)")]
-    public float sweepJitter = 3f;
+    [Tooltip("분사 1초당 필요한 최소 왕복 횟수")]
+    [Min(0f)] public float sweepTargetHz = 0.5f;
+    [Min(0.01f)] public float sweepMinTravel = 0.1f;
+    [Min(0f)] public float sweepReversalTravel = 0.05f;
     [Tooltip("핀 안 뽑고 트리거 누른 적 있으면 감점 (내 안 절차 2점)")]
     public float pinOrderPenalty = 2f;
 
@@ -109,8 +110,6 @@ public class cshFireTraining : MonoBehaviour
     public float rowInterval = 0.25f;
     [Tooltip("총점 숫자가 올라가는 시간(초)")]
     public float countUpTime = 0.8f;
-    [Tooltip("리포트를 다 보여준 뒤 씬을 다시 불러오기까지 시간(초)")]
-    public float reloadDelay = 5f;
 
     [Header("팁")]
     public float tipDuration = 4f;
@@ -126,6 +125,9 @@ public class cshFireTraining : MonoBehaviour
     public bool debugKeys = true;
 
     Step step;
+    private OVRCameraRig restartCameraRig;
+    private Camera restartMouseCamera;
+    private bool restartRequested;
     int remainingFires;
     float elapsed;
     float tipHideTime;
@@ -138,12 +140,15 @@ public class cshFireTraining : MonoBehaviour
     int spreadCount;
     bool pinOrderMiss;
     float sprayTime, hitTime;   // 명중률 = hitTime / sprayTime
-    int sweepCount;             // 한쪽으로 쓸고 꺾은 횟수 (왕복 1번 = 2)
+    int sweepRoundTrips;
     float noSweepTimer;
 
     // 쓸기 판정용: 처음 각도 기준으로 좌우 몇 도인지 추적
-    bool hasYaw;
-    float refYaw, swingStart, swingExtreme;
+    bool hasSweepReference;
+    bool swingCounted;
+    int pendingSweepDirection;
+    Vector3 sweepReferencePoint, sweepRight;
+    float swingStart, swingExtreme;
     int swingDir;               // 1 오른쪽, -1 왼쪽, 0 아직 모름
 
     readonly Dictionary<string, float> lastTipTime = new Dictionary<string, float>();
@@ -161,12 +166,14 @@ public class cshFireTraining : MonoBehaviour
 
     void Update()
     {
-        if (step != Step.Result)
+        if (step == Step.Result)
         {
-            elapsed += Time.deltaTime;
-            timerText.text = "경과 " + MinSec(elapsed);
+            UpdateRestartButton();
+            return;
         }
 
+        elapsed += Time.deltaTime;
+        timerText.text = "경과 " + MinSec(elapsed);
         if (tipPanel.activeSelf && Time.time >= tipHideTime)
             tipPanel.SetActive(false);
 
@@ -181,6 +188,12 @@ public class cshFireTraining : MonoBehaviour
         if (step == Step.GrabExtinguisher) SetStep(Step.AimAndSpray);
     }
 
+    public void OnPinPullBlocked()
+    {
+        if (step == Step.GrabExtinguisher)
+            ShowTip("몸통을 잡고 핀을 분리하세요", null, false, iconPin);
+    }
+
     // [A] 트리거를 누를 때마다. 핀을 안 뽑았어도 불러줘야 핀 순서 감점이 됨
     public void OnSprayStart()
     {
@@ -191,19 +204,26 @@ public class cshFireTraining : MonoBehaviour
             return;
         }
         missTimer = 0f;
-        hasYaw = false;         // 새로 누르면 쓸기 기준 각도 다시 잡기
+        hasSweepReference = false;
         if (step == Step.AimAndSpray) SetStep(Step.Sweep);
     }
 
     // [A] 분사 중 매 프레임. 안 맞으면 distance = -1
     public void OnSpraying(Vector3 sprayDir, bool hitFire, float distance)
     {
+        OnSpraying(sprayDir, hitFire, distance, Vector3.zero);
+    }
+
+    public void OnSpraying(Vector3 sprayDir, bool hitFire, float distance, Vector3 sprayOrigin)
+    {
         if (step == Step.Result || step == Step.GrabExtinguisher) return;
         float dt = Time.deltaTime;
         sprayTime += dt;
+        bool hasFireContact = hitFire && distance >= 0f;
+        TrackSweep(sprayOrigin, sprayDir);
 
         // 팁은 한 번에 하나만. 떠 있는 동안 새 분사 팁을 안 띄워야 여러 조건이 겹쳐도 번갈아 보임
-        if (hitFire && distance >= 0f)
+        if (hasFireContact)
         {
             hitTime += dt;
             missTimer = 0f;
@@ -219,7 +239,6 @@ public class cshFireTraining : MonoBehaviour
             }
 
             // 쓸기는 불에 맞히는 중일 때만 셈 (허공에 흔드는 건 의미 없음)
-            TrackSweep(sprayDir);
             noSweepTimer += dt;
             if (noSweepTimer >= noSweepTimeBeforeTip)
                 ShowTip("빗자루로 쓸듯이 좌우로", "한 점만 뿌리면 옆에서 다시 번져요", true, iconSweep);
@@ -231,7 +250,7 @@ public class cshFireTraining : MonoBehaviour
                 ShowTip("불꽃 아래, 불의 뿌리를 노리세요", "뿌리를 덮어야 산소가 막혀서 꺼져요", true, iconAim);
         }
 
-        if (useWind && IsHeadwind(sprayDir))
+        if (IsHeadwind(sprayDir))
         {
             headwindTime += dt;
             ShowTip("바람을 등지세요", "맞바람이면 약제가 나한테 날아와요", true, iconWind);
@@ -286,8 +305,10 @@ public class cshFireTraining : MonoBehaviour
     // ---- 판정 ----
 
     // 수평 방향만 비교 (불은 아래로 뿌리니까 위아래는 빼야 바람 방향과 제대로 비교됨)
-    bool IsHeadwind(Vector3 sprayDir)
+    public bool IsHeadwind(Vector3 sprayDir)
     {
+        if (!useWind) return false;
+
         Vector3 spray = new Vector3(sprayDir.x, 0f, sprayDir.z);
         Vector3 wind = new Vector3(windDirection.x, 0f, windDirection.z);
         if (spray.sqrMagnitude < 0.0001f || wind.sqrMagnitude < 0.0001f) return false;
@@ -295,38 +316,60 @@ public class cshFireTraining : MonoBehaviour
         return Vector3.Dot(spray.normalized, wind.normalized) < headwindThreshold;
     }
 
-    // 한 방향으로 sweepMinAngle 이상 갔다가 꺾으면 1회. 손 떨림(sweepJitter 이하)은 꺾은 걸로 안 침
-    void TrackSweep(Vector3 sprayDir)
+    void TrackSweep(Vector3 sprayOrigin, Vector3 sprayDir)
     {
-        float yaw = Mathf.Atan2(sprayDir.x, sprayDir.z) * Mathf.Rad2Deg;
-        if (!hasYaw)
+        Vector3 aimPoint = sprayOrigin + sprayDir * SweepSampleDistance;
+        if (!hasSweepReference)
         {
-            hasYaw = true;
-            refYaw = yaw;
+            Vector3 right = Vector3.Cross(Vector3.up, sprayDir);
+            sweepRight = right.sqrMagnitude >= 0.0001f ? right.normalized : Vector3.right;
+            sweepReferencePoint = aimPoint;
+            hasSweepReference = true;
             swingStart = swingExtreme = 0f;
             swingDir = 0;
+            swingCounted = false;
+            pendingSweepDirection = 0;
             return;
         }
-        float a = Mathf.DeltaAngle(refYaw, yaw);   // 기준에서 좌우 몇 도
+        float lateralTravel = Vector3.Dot(aimPoint - sweepReferencePoint, sweepRight);
 
         if (swingDir == 0)
         {
-            if (Mathf.Abs(a - swingStart) > sweepJitter) { swingDir = a > swingStart ? 1 : -1; swingExtreme = a; }
-        }
-        else if ((a - swingExtreme) * swingDir > 0)
-        {
-            swingExtreme = a;                       // 같은 방향으로 더 감
-        }
-        else if ((swingExtreme - a) * swingDir > sweepJitter)
-        {
-            if (Mathf.Abs(swingExtreme - swingStart) >= sweepMinAngle)
+            if (Mathf.Abs(lateralTravel - swingStart) > sweepReversalTravel)
             {
-                sweepCount++;
-                noSweepTimer = 0f;
+                swingDir = lateralTravel > swingStart ? 1 : -1;
+                swingExtreme = lateralTravel;
             }
+        }
+        else if ((lateralTravel - swingExtreme) * swingDir > 0)
+        {
+            swingExtreme = lateralTravel;                       // 같은 방향으로 더 감
+        }
+        else if ((swingExtreme - lateralTravel) * swingDir > sweepReversalTravel)
+        {
             swingStart = swingExtreme;
-            swingExtreme = a;
+            swingExtreme = lateralTravel;
             swingDir = -swingDir;
+            swingCounted = false;
+        }
+
+        if (!swingCounted && Mathf.Abs(swingExtreme - swingStart) >= sweepMinTravel)
+        {
+            swingCounted = true;
+            noSweepTimer = 0f;
+            if (pendingSweepDirection != -swingDir)
+            {
+                pendingSweepDirection = swingDir;
+                return;
+            }
+
+            pendingSweepDirection = 0;
+            sweepRoundTrips++;
+            if (sweepRoundTrips == 1)
+            {
+                SetStep(step);
+                Play(sndCheck);
+            }
         }
     }
 
@@ -338,25 +381,31 @@ public class cshFireTraining : MonoBehaviour
         int now = (int)s;
         for (int i = 0; i < stepLabels.Length; i++)
         {
-            stepChecks[i].SetActive(i < now);
-            stepHighlights[i].SetActive(i == now);
-            stepLabels[i].color = i < now ? stepDoneTextColor : stepTextColor;
+            bool completed = i == (int)Step.Sweep ? sweepRoundTrips > 0 : i < now;
+            stepChecks[i].SetActive(completed);
+            stepHighlights[i].SetActive(i == now && !completed);
+            stepLabels[i].color = completed ? stepDoneTextColor : stepTextColor;
         }
     }
 
     // ---- 결과 (같은 종이가 결과지로 바뀜) ----
 
     // good: 잘했을 때 스티커 문구 (짧게) / fix: 고칠 점 한 줄
-    struct Row { public string name, good, fix; public float penalty; }
+    struct Row { public string name, good, fix; public float penalty; public bool showReason; }
 
     void ShowResult()
     {
         SetStep(Step.Result);
+
+        var follow = GetComponent<cshLazyFollow>();
+        if (follow != null)
+            follow.enabled = false;
+
+        // Detach from the player while preserving the current world pose.
+        transform.SetParent(null, true);
         tipPanel.SetActive(false);
 
         float accuracy = sprayTime > 0f ? hitTime / sprayTime : 0f;
-        // 쓸기 빠르기: 꺾은 횟수 2번 = 왕복 1번
-        float sweepHz = hitTime > 0f ? sweepCount * 0.5f / hitTime : 0f;
 
         var rows = new List<Row>
         {
@@ -372,9 +421,20 @@ public class cshFireTraining : MonoBehaviour
                            good = "번지기 전에 진화", fix = "불이 번지기 전에 더 빨리" });
         rows.Add(new Row { name = $"조준 {accuracy * 100f:F0}%", penalty = aimPenaltyMax * (1f - accuracy),
                            good = "정확한 조준", fix = "불꽃 아래 뿌리를 노리세요" });
-        if (sweepPenaltyMax > 0f)
-            rows.Add(new Row { name = "쓸기", penalty = sweepPenaltyMax * Mathf.Min(1f, Mathf.Abs(sweepHz - sweepTargetHz) / sweepTargetHz),
-                               good = "좌우로 잘 쓸기", fix = "노즐을 좌우로 쓸어 주세요" });
+        if (sweepPenaltyMax > 0f && sweepTargetHz > 0f)
+        {
+            int targetRoundTrips = sprayTime >= 1f ? Mathf.Max(1, Mathf.FloorToInt(sprayTime * sweepTargetHz)) : 0;
+            int missingRoundTrips = Mathf.Max(0, targetRoundTrips - sweepRoundTrips);
+            float penalty = targetRoundTrips > 0 ? sweepPenaltyMax * missingRoundTrips / targetRoundTrips : 0f;
+            rows.Add(new Row
+            {
+                name = "쓸기",
+                penalty = penalty,
+                good = sweepRoundTrips > 0 ? "좌우로 잘 쓸기" : null,
+                fix = $"쓸기 부족 (왕복 {sweepRoundTrips}/{targetRoundTrips}회)",
+                showReason = missingRoundTrips > 0
+            });
+        }
         rows.Add(new Row { name = "핀 순서", penalty = pinOrderMiss ? pinOrderPenalty : 0f,
                            good = "핀 먼저 뽑기", fix = "핀부터 뽑아야 해요" });
 
@@ -385,7 +445,6 @@ public class cshFireTraining : MonoBehaviour
         StartCoroutine(PlayReport(rows, total));
     }
 
-    // 잘한 것 스티커 → 고칠 점 → 점수 카운트업 → 도장 "쾅" 순서로 보여줌 (끝까지 본 뒤 reloadDelay 후 재시작)
     IEnumerator PlayReport(List<Row> rows, float total)
     {
         mainGroup.SetActive(false);
@@ -399,9 +458,11 @@ public class cshFireTraining : MonoBehaviour
         retrainStamp.SetActive(false);
 
         // 칭찬부터 (감점만 나열하면 실패한 느낌이라)
-        var goods = rows.FindAll(r => r.penalty < goodThreshold);
-        var fixes = rows.FindAll(r => r.penalty >= goodThreshold);
-        fixes.Sort((a, b) => b.penalty.CompareTo(a.penalty));
+        var goods = rows.FindAll(r => r.good != null && !r.showReason && r.penalty < goodThreshold);
+        var fixes = rows.FindAll(r => r.showReason || r.penalty >= goodThreshold);
+        fixes.Sort((a, b) => a.showReason == b.showReason
+            ? b.penalty.CompareTo(a.penalty)
+            : b.showReason.CompareTo(a.showReason));
 
         for (int i = 0; i < goods.Count && i < goodStickers.Length; i++)
         {
@@ -445,8 +506,12 @@ public class cshFireTraining : MonoBehaviour
         }
         stamp.transform.localScale = baseScale;
 
-        yield return new WaitForSeconds(reloadDelay);
-        ReloadScene();
+        if (restartButton)
+        {
+            restartCameraRig = FindFirstObjectByType<OVRCameraRig>();
+            restartMouseCamera = Camera.main;
+            restartButton.gameObject.SetActive(true);
+        }
     }
 
     // 소리는 꾸밈이라 칸이 비어 있어도 훈련은 그대로 돌게 함
@@ -457,16 +522,72 @@ public class cshFireTraining : MonoBehaviour
 
     static string MinSec(float sec) => $"{(int)sec / 60:00}:{(int)sec % 60:00}";
 
-    // 씬이 Build Profiles의 Scene List에 있어야 동작. 목록에 없으면 buildIndex가 -1이라 경고만 남김
-    void ReloadScene()
+    private void UpdateRestartButton()
     {
-        int index = SceneManager.GetActiveScene().buildIndex;
-        if (index < 0)
+        if (!restartButton || !restartButton.isActiveAndEnabled || restartRequested)
+            return;
+
+        bool leftAimed = restartCameraRig && OVRInput.GetControllerOrientationTracked(OVRInput.Controller.LTouch)
+            && PointsAtRestartButton(new Ray(restartCameraRig.leftControllerAnchor.position, restartCameraRig.leftControllerAnchor.forward));
+        bool rightAimed = restartCameraRig && OVRInput.GetControllerOrientationTracked(OVRInput.Controller.RTouch)
+            && PointsAtRestartButton(new Ray(restartCameraRig.rightControllerAnchor.position, restartCameraRig.rightControllerAnchor.forward));
+        bool pressed = (leftAimed && OVRInput.GetDown(OVRInput.RawButton.LIndexTrigger, OVRInput.Controller.LTouch))
+            || (rightAimed && OVRInput.GetDown(OVRInput.RawButton.RIndexTrigger, OVRInput.Controller.RTouch));
+
+        bool mouseAimed = false;
+#if ENABLE_INPUT_SYSTEM
+        if (restartMouseCamera && Mouse.current != null)
         {
-            Debug.LogWarning("[Training] 이 씬이 Build Profiles의 Scene List에 없어서 재시작을 못 합니다.");
+            mouseAimed = PointsAtRestartButton(restartMouseCamera.ScreenPointToRay(Mouse.current.position.ReadValue()));
+            pressed |= mouseAimed && Mouse.current.leftButton.wasPressedThisFrame;
+        }
+#else
+        if (restartMouseCamera)
+        {
+            mouseAimed = PointsAtRestartButton(restartMouseCamera.ScreenPointToRay(Input.mousePosition));
+            pressed |= mouseAimed && Input.GetMouseButtonDown(0);
+        }
+#endif
+
+        restartButton.targetGraphic.color = leftAimed || rightAimed || mouseAimed
+            ? restartButton.colors.highlightedColor
+            : restartButton.colors.normalColor;
+        if (pressed)
+            restartButton.onClick.Invoke();
+    }
+
+    private bool PointsAtRestartButton(Ray ray)
+    {
+        RectTransform buttonRect = (RectTransform)restartButton.transform;
+        Plane plane = new Plane(-buttonRect.forward, buttonRect.position);
+        return Vector3.Dot(plane.normal, ray.direction) < 0f
+            && plane.Raycast(ray, out float distance)
+            && buttonRect.rect.Contains(buttonRect.InverseTransformPoint(ray.GetPoint(distance)));
+    }
+
+    public void RestartTraining()
+    {
+        if (step != Step.Result || !restartButton || !restartButton.isActiveAndEnabled || restartRequested)
+            return;
+
+        Scene scene = gameObject.scene;
+        if (scene.buildIndex >= 0)
+        {
+            restartRequested = true;
+            SceneManager.LoadScene(scene.buildIndex);
             return;
         }
-        SceneManager.LoadScene(index);
+
+#if UNITY_EDITOR
+        if (!string.IsNullOrEmpty(scene.path))
+        {
+            restartRequested = true;
+            UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene.path, new LoadSceneParameters(LoadSceneMode.Single));
+            return;
+        }
+#endif
+        Debug.LogWarning("[Training] 이 씬이 Build Profiles의 Scene List에 없어서 재시작을 못 합니다.");
     }
 
     void UpdateFireCount() => fireCountText.text = remainingFires.ToString();
