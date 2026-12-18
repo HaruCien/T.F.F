@@ -264,7 +264,7 @@ public class cshFireTraining : MonoBehaviour
             else if (distance > maxDistance)
             {
                 distanceTime += dt;
-                ShowTip("조금 더 다가가세요", "약제가 불까지 잘 안 닿아요", true);
+                ShowTip("조금 더 다가가세요", "분말이 불까지 잘 안 닿아요", true);
             }
 
             // 쓸기는 불에 맞히는 중일 때만 셈 (허공에 흔드는 건 의미 없음)
@@ -282,7 +282,7 @@ public class cshFireTraining : MonoBehaviour
         if (IsHeadwind(sprayDir))
         {
             headwindTime += dt;
-            ShowTip("바람을 등지세요", "맞바람이면 약제가 나한테 날아와요", true, iconWind);
+            ShowTip("바람을 등지세요", "맞바람이면 분말이 나한테 날아와요", true, iconWind);
         }
     }
 
