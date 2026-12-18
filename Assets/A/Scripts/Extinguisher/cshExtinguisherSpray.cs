@@ -11,8 +11,8 @@ public class cshExtinguisherSpray : MonoBehaviour
     [SerializeField] private cshFireTraining trainingUi;
     [SerializeField] private cshSafetyPinTransformer safetyPin;
 
-    [Min(0.001f)] public float sprayRadius = 0.05f;
-    [SerializeField, Range(0f, 25f)] private float sprayHalfAngle = 5f;
+    [Min(0.001f)] public float sprayRadius = 0.07f;
+    [SerializeField, Range(0f, 25f)] private float sprayHalfAngle = 6.5f;
     [Min(0f)] public float sprayRange = 3f;
     [SerializeField, Range(0.1f, 1f)] private float headwindRangeMultiplier = 0.65f;
     [Min(0f)] public float damagePerSecond = 40f;

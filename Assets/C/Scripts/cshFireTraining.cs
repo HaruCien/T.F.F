@@ -396,6 +396,13 @@ public class cshFireTraining : MonoBehaviour
     void ShowResult()
     {
         SetStep(Step.Result);
+
+        var follow = GetComponent<cshLazyFollow>();
+        if (follow != null)
+            follow.enabled = false;
+
+        // Detach from the player while preserving the current world pose.
+        transform.SetParent(null, true);
         tipPanel.SetActive(false);
 
         float accuracy = sprayTime > 0f ? hitTime / sprayTime : 0f;
