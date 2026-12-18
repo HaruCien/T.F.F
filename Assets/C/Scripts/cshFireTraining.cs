@@ -75,6 +75,12 @@ public class cshFireTraining : MonoBehaviour
     public Vector3 windDirection = new Vector3(1f, 0f, 0f);
     [Tooltip("분사 방향과 바람 방향의 내적이 이 값보다 작으면 맞바람 (-1 = 완전 반대)")]
     [Range(-1f, 0f)] public float headwindThreshold = -0.3f;
+    [Tooltip("켜면 시작할 때마다 바람 방향을 무작위로 정함. 매번 같은 자리에서 뿌리면 외워서 끝나니까")]
+    public bool randomizeWind = true;
+    [Tooltip("야외 Wind Zone. 무작위로 정한 방향으로 같이 돌려서 연기도 그쪽으로 흐르게 함 (비워도 됨)")]
+    public WindZone windZone;
+    [Tooltip("깃발 회전축(FlagPivot). 천이 바람 불어가는 쪽으로 펄럭이게 같이 돌림 (비워도 됨)")]
+    public Transform windFlag;
 
     [Header("점수: 조장님 안")]
     public float startScore = 100f;
@@ -152,6 +158,29 @@ public class cshFireTraining : MonoBehaviour
     int swingDir;               // 1 오른쪽, -1 왼쪽, 0 아직 모름
 
     readonly Dictionary<string, float> lastTipTime = new Dictionary<string, float>();
+
+    // 다른 스크립트(바람 줄기, 깃발 흔들기)가 Start에서 값을 읽기 전에 방향을 먼저 정해야 해서 Awake에서 함
+    void Awake()
+    {
+        if (!useWind || !randomizeWind) return;
+
+        windDirection = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+
+        if (windZone) windZone.transform.rotation = Quaternion.LookRotation(windDirection);
+
+        if (windFlag)
+        {
+            // 천이 지금 뻗어 있는 방향을 재서, 그 방향이 바람 불어가는 쪽이 되도록 깃발만 돌림
+            Renderer cloth = windFlag.GetComponentInChildren<Renderer>();
+            if (cloth)
+            {
+                Vector3 clothDir = cloth.bounds.center - windFlag.position;
+                clothDir.y = 0f;
+                if (clothDir.sqrMagnitude > 0.0001f)
+                    windFlag.rotation = Quaternion.FromToRotation(clothDir.normalized, windDirection) * windFlag.rotation;
+            }
+        }
+    }
 
     void Start()
     {
@@ -235,7 +264,7 @@ public class cshFireTraining : MonoBehaviour
             else if (distance > maxDistance)
             {
                 distanceTime += dt;
-                ShowTip("조금 더 다가가세요", "약제가 불까지 잘 안 닿아요", true);
+                ShowTip("조금 더 다가가세요", "분말이 불까지 잘 안 닿아요", true);
             }
 
             // 쓸기는 불에 맞히는 중일 때만 셈 (허공에 흔드는 건 의미 없음)
@@ -253,7 +282,7 @@ public class cshFireTraining : MonoBehaviour
         if (IsHeadwind(sprayDir))
         {
             headwindTime += dt;
-            ShowTip("바람을 등지세요", "맞바람이면 약제가 나한테 날아와요", true, iconWind);
+            ShowTip("바람을 등지세요", "맞바람이면 분말이 나한테 날아와요", true, iconWind);
         }
     }
 

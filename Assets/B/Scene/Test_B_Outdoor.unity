@@ -14,19 +14,19 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
-  m_Fog: 0
-  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  m_FogMode: 3
+  m_Fog: 1
+  m_FogColor: {r: 0.74, g: 0.82, b: 0.89, a: 1}
+  m_FogMode: 1
   m_FogDensity: 0.01
-  m_LinearFogStart: 0
-  m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
-  m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
-  m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
+  m_LinearFogStart: 18
+  m_LinearFogEnd: 70
+  m_AmbientSkyColor: {r: 0.58, g: 0.68, b: 0.82, a: 1}
+  m_AmbientEquatorColor: {r: 0.56, g: 0.6, b: 0.56, a: 1}
+  m_AmbientGroundColor: {r: 0.3, g: 0.33, b: 0.26, a: 1}
   m_AmbientIntensity: 1
-  m_AmbientMode: 0
+  m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 28f21c29c165f9d44b758c53063b2b03, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -313,6 +313,22 @@ PrefabInstance:
       propertyPath: target
       value: 
       objectReference: {fileID: 1001455396}
+    - target: {fileID: 6747367389102984695, guid: 1e961815b8cdc754197dd7fb8c55d86b, type: 3}
+      propertyPath: viewer
+      value: 
+      objectReference: {fileID: 1928289239}
+    - target: {fileID: 6747367389102984695, guid: 1e961815b8cdc754197dd7fb8c55d86b, type: 3}
+      propertyPath: windZone
+      value: 
+      objectReference: {fileID: 6527084672438170579}
+    - target: {fileID: 6945622302511995993, guid: 1e961815b8cdc754197dd7fb8c55d86b, type: 3}
+      propertyPath: windFlag
+      value: 
+      objectReference: {fileID: 6527084672438170578}
+    - target: {fileID: 6945622302511995993, guid: 1e961815b8cdc754197dd7fb8c55d86b, type: 3}
+      propertyPath: windZone
+      value: 
+      objectReference: {fileID: 6527084672438170579}
     - target: {fileID: 6945622302511995993, guid: 1e961815b8cdc754197dd7fb8c55d86b, type: 3}
       propertyPath: windDirection.x
       value: -1
@@ -320,6 +336,18 @@ PrefabInstance:
     - target: {fileID: 6945622302511995993, guid: 1e961815b8cdc754197dd7fb8c55d86b, type: 3}
       propertyPath: windDirection.z
       value: -0.000000119209275
+      objectReference: {fileID: 0}
+    - target: {fileID: 7126885215148183217, guid: 1e961815b8cdc754197dd7fb8c55d86b, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 7126885215148183217, guid: 1e961815b8cdc754197dd7fb8c55d86b, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 7126885215148183217, guid: 1e961815b8cdc754197dd7fb8c55d86b, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1.15
       objectReference: {fileID: 0}
     - target: {fileID: 7126885215148183217, guid: 1e961815b8cdc754197dd7fb8c55d86b, type: 3}
       propertyPath: m_LocalPosition.x
@@ -2065,6 +2093,16 @@ Transform:
 --- !u!4 &6527084672438170577 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3358434197284070135, guid: 4a0d6c61a0cfee0489251c90a76dca27, type: 3}
+  m_PrefabInstance: {fileID: 6527084672438170575}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &6527084672438170578 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4051278314675829361, guid: 4a0d6c61a0cfee0489251c90a76dca27, type: 3}
+  m_PrefabInstance: {fileID: 6527084672438170575}
+  m_PrefabAsset: {fileID: 0}
+--- !u!182 &6527084672438170579 stripped
+WindZone:
+  m_CorrespondingSourceObject: {fileID: 34401234396951105, guid: 4a0d6c61a0cfee0489251c90a76dca27, type: 3}
   m_PrefabInstance: {fileID: 6527084672438170575}
   m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
